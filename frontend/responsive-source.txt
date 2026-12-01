@@ -1,0 +1,2053 @@
+﻿==================================================
+FILE: src/components/layout/app-sidebar.tsx
+==================================================
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import {
+  LayoutDashboard,
+  Building2,
+  FolderKanban,
+  ListTodo,
+  ShieldCheck,
+  Layers,
+  type LucideIcon,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+import { useRole } from "@/hooks/use-role";
+
+import { OrganizationSwitcher } from "./organization-switcher";
+
+interface NavigationItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+}
+
+interface AppSidebarProps {
+  onNavigate?: () => void;
+}
+
+export function AppSidebar({
+  onNavigate,
+}: AppSidebarProps) {
+  const pathname = usePathname();
+
+  const {
+    organizationRole,
+    isPlatformAdmin,
+    activeOrganization,
+    config,
+  } = useRole();
+
+  const navigation: NavigationItem[] = [
+    {
+      label: "Dashboard",
+      href: "/dashboard",
+      icon: LayoutDashboard,
+    },
+    {
+      label: "Organizations",
+      href: "/organizations",
+      icon: Building2,
+    },
+  ];
+
+  if (activeOrganization) {
+    navigation.push({
+      label: "Projects",
+      href: "/projects",
+      icon: FolderKanban,
+    });
+
+    navigation.push({
+      label:
+        organizationRole === "MEMBER"
+          ? "My Tasks"
+          : organizationRole === "AUDITOR"
+            ? "Tasks (Read Only)"
+            : organizationRole === "MANAGER"
+              ? "Manage Tasks"
+              : "Tasks",
+
+      href:
+        organizationRole === "MEMBER"
+          ? "/tasks?assignment=MINE"
+          : "/tasks",
+
+      icon: ListTodo,
+    });
+  }
+
+  if (isPlatformAdmin) {
+    navigation.push({
+      label: "Administration",
+      href: "/admin",
+      icon: ShieldCheck,
+    });
+  }
+
+  return (
+    <aside className="flex h-full w-full flex-col bg-slate-950 text-white">
+      {/* Branding */}
+      <div className="border-b border-slate-800 px-5 py-6">
+        <Link
+          href="/dashboard"
+          onClick={onNavigate}
+          className="flex items-center gap-3"
+        >
+          <div className="rounded-xl bg-blue-600 p-2.5">
+            <Layers className="h-6 w-6" />
+          </div>
+
+          <div>
+            <p className="text-xl font-bold">
+              WorkSphere
+            </p>
+
+            <p className="text-xs text-slate-400">
+              Workspace Management
+            </p>
+          </div>
+        </Link>
+      </div>
+
+      {/* Organization Switcher */}
+      <div className="border-b border-slate-800 p-4">
+        <OrganizationSwitcher />
+      </div>
+
+      {/* Current Role */}
+      {config && (
+        <div className="mx-4 mt-5 rounded-xl border border-slate-800 bg-slate-900 p-3">
+          <p className="text-xs text-slate-400">
+            Current role
+          </p>
+
+          <p className="mt-1 text-sm font-semibold text-white">
+            {config.label}
+          </p>
+
+          {isPlatformAdmin && organizationRole && (
+            <p className="mt-1 text-xs text-slate-400">
+              Workspace role: {organizationRole}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav
+        aria-label="Main navigation"
+        className="flex-1 space-y-2 overflow-y-auto px-3 py-6"
+      >
+        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Workspace
+        </p>
+
+        {navigation.map((item) => {
+          const Icon = item.icon;
+
+          const routePath = item.href.split("?")[0];
+
+          const isActive =
+            pathname === routePath ||
+            pathname.startsWith(`${routePath}/`);
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={
+                isActive ? "page" : undefined
+              }
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors",
+
+                isActive
+                  ? "bg-blue-600 text-white"
+                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
+              )}
+            >
+              <Icon className="h-5 w-5 shrink-0" />
+
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Footer */}
+      <div className="border-t border-slate-800 p-4">
+        <p className="text-xs text-slate-500">
+          WorkSphere v1.0
+        </p>
+
+        <p className="mt-1 text-xs text-slate-500">
+          Multi-tenant workspace platform
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+==================================================
+FILE: src/components/layout/topbar.tsx
+==================================================
+"use client";
+
+import { useState } from "react";
+
+import {
+  Menu,
+  Building2,
+} from "lucide-react";
+
+import {
+  Avatar,
+  AvatarFallback,
+} from "@/components/ui/avatar";
+
+import {
+  Button,
+} from "@/components/ui/button";
+
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+
+import {
+  Separator,
+} from "@/components/ui/separator";
+
+import {
+  RoleBadge,
+} from "@/components/shared/role-badge";
+
+import {
+  LogoutButton,
+} from "@/features/auth/logout-button";
+
+import {
+  useRole,
+} from "@/hooks/use-role";
+
+import {
+  AppSidebar,
+} from "./app-sidebar";
+
+export function Topbar() {
+  const [mobileOpen, setMobileOpen] =
+    useState(false);
+
+  const {
+    user,
+    dashboardRole,
+    activeOrganization,
+    isPlatformAdmin,
+  } = useRole();
+
+  const initials =
+    user?.name
+      ?.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) =>
+        part.charAt(0).toUpperCase()
+      )
+      .join("") || "U";
+
+  return (
+    <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b bg-background px-4 py-3 lg:px-6">
+      {/* Left Section */}
+
+      <div className="flex min-w-0 items-center gap-3">
+        {/* Mobile Navigation */}
+
+        <Sheet
+          open={mobileOpen}
+          onOpenChange={setMobileOpen}
+        >
+          <SheetTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="shrink-0 lg:hidden"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+          </SheetTrigger>
+
+          <SheetContent
+            side="left"
+            className="w-72 border-none bg-slate-950 p-0"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>
+                Main navigation
+              </SheetTitle>
+            </SheetHeader>
+
+            <AppSidebar
+              onNavigate={() =>
+                setMobileOpen(false)
+              }
+            />
+          </SheetContent>
+        </Sheet>
+
+        {/* Workspace Name */}
+
+        <div className="flex min-w-0 items-center gap-2">
+          <Building2 className="hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" />
+
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">
+              {activeOrganization?.name ??
+                (isPlatformAdmin
+                  ? "Platform Administration"
+                  : "My Workspace")}
+            </p>
+
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              WorkSphere
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Section */}
+
+      <div className="flex shrink-0 items-center gap-3">
+        {/* Role Badge */}
+
+        {dashboardRole && (
+          <div className="hidden xl:block">
+            <RoleBadge
+              role={dashboardRole}
+            />
+          </div>
+        )}
+
+        <Separator
+          orientation="vertical"
+          className="hidden h-8 xl:block"
+        />
+
+        {/* User Profile */}
+
+        <div className="flex items-center gap-2">
+          <Avatar className="h-9 w-9">
+            <AvatarFallback className="bg-blue-100 font-semibold text-blue-700">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+
+          <div className="hidden max-w-40 md:block">
+            <p className="truncate text-sm font-medium">
+              {user?.name ?? "User"}
+            </p>
+
+            <p className="truncate text-xs text-muted-foreground">
+              {user?.email}
+            </p>
+          </div>
+        </div>
+
+        {/* Logout */}
+
+        <LogoutButton />
+      </div>
+    </header>
+  );
+}
+
+==================================================
+FILE: src/components/layout/dashboard-shell.tsx
+==================================================
+import type { ReactNode } from "react";
+import { AppSidebar } from "./app-sidebar";
+import { Topbar } from "./topbar";
+
+export function DashboardShell({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-screen bg-slate-50">
+      <div className="fixed inset-y-0 left-0 hidden w-64 lg:block">
+        <AppSidebar />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col lg:ml-64">
+        <Topbar />
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+==================================================
+FILE: src/components/layout/organization-switcher.tsx
+==================================================
+"use client";
+
+import Link from "next/link";
+import { Building2, Plus } from "lucide-react";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+import { useOrganizations } from "@/hooks/use-organizations";
+import { useOrganizationStore } from "@/store/organization-store";
+
+export function OrganizationSwitcher() {
+  const {
+    memberships,
+    activeMembership,
+    isLoading,
+    isError,
+    refetch,
+  } = useOrganizations();
+
+  const setActiveOrganization = useOrganizationStore(
+    (state) => state.setActiveOrganization
+  );
+
+  if (isLoading) {
+    return (
+      <p className="px-3 py-2 text-sm text-muted-foreground">
+        Loading organizations...
+      </p>
+    );
+  }
+
+  if (isError) {
+    return (
+      <button
+        type="button"
+        onClick={() => void refetch()}
+        className="px-3 py-2 text-sm text-red-600"
+      >
+        Unable to load organizations. Retry
+      </button>
+    );
+  }
+
+  if (memberships.length === 0) {
+    return (
+      <Link
+        href="/organizations"
+        className="flex items-center gap-2 rounded-md border p-3 text-sm"
+      >
+        <Plus className="h-4 w-4" />
+        Create organization
+      </Link>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="px-1 text-xs font-medium text-muted-foreground">
+        WORKSPACE
+      </p>
+
+      <Select
+        value={activeMembership?.organizationId ?? ""}
+        onValueChange={setActiveOrganization}
+      >
+        <SelectTrigger
+          className="w-full"
+          aria-label="Select organization"
+        >
+          <Building2 className="h-4 w-4 shrink-0" />
+          <SelectValue placeholder="Select organization" />
+        </SelectTrigger>
+
+        <SelectContent>
+          {memberships.map((membership) => (
+            <SelectItem
+              key={membership.organizationId}
+              value={membership.organizationId}
+            >
+              {membership.organization?.name ??
+                "Organization"}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <p className="px-1 text-xs text-muted-foreground">
+        Role: {activeMembership?.role}
+      </p>
+    </div>
+  );
+}
+
+==================================================
+FILE: src/app/(dashboard)/layout.tsx
+==================================================
+import type { ReactNode } from "react";
+
+import { AuthGuard } from "@/features/auth/auth-guard";
+
+import { DashboardShell } from "@/components/layout/dashboard-shell";
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <AuthGuard>
+      <DashboardShell>
+        {children}
+      </DashboardShell>
+    </AuthGuard>
+  );
+}
+
+==================================================
+FILE: src/app/(dashboard)/dashboard/page.tsx
+==================================================
+"use client";
+
+import { useEffect } from "react";
+
+import Link from "next/link";
+
+import {
+  useRouter,
+} from "next/navigation";
+
+import {
+  Building2,
+  Loader2,
+  ArrowRight,
+} from "lucide-react";
+
+import {
+  Button,
+} from "@/components/ui/button";
+
+import {
+  Card,
+  CardContent,
+} from "@/components/ui/card";
+
+import {
+  useRole,
+} from "@/hooks/use-role";
+
+import {
+  useOrganizations,
+} from "@/hooks/use-organizations";
+
+import {
+  WorkspaceDashboard,
+} from "@/features/dashboard/workspace-dashboard";
+
+export default function DashboardPage() {
+  const router = useRouter();
+
+  const {
+    organizationRole,
+    isPlatformAdmin,
+  } = useRole();
+
+  const {
+    memberships,
+    isLoading,
+    isError,
+    refetch,
+  } = useOrganizations();
+
+  useEffect(() => {
+    if (isPlatformAdmin) {
+      router.replace("/admin");
+    }
+  }, [
+    isPlatformAdmin,
+    router,
+  ]);
+
+  if (isPlatformAdmin) {
+    return (
+      <div
+        role="status"
+        className="flex justify-center py-20"
+      >
+        <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+
+        <span className="sr-only">
+          Opening administration dashboard
+        </span>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div
+        role="status"
+        className="flex justify-center py-20"
+      >
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+
+        <span className="sr-only">
+          Loading workspace dashboard
+        </span>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-6">
+          <p
+            role="alert"
+            className="text-sm text-red-600"
+          >
+            Unable to load your workspace.
+          </p>
+
+          <Button
+            variant="outline"
+            onClick={() => void refetch()}
+          >
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (memberships.length === 0) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-4 py-16 text-center">
+          <div className="rounded-2xl bg-blue-100 p-4 text-blue-600">
+            <Building2 className="h-10 w-10" />
+          </div>
+
+          <h1 className="text-2xl font-bold">
+            Welcome to WorkSphere
+          </h1>
+
+          <p className="max-w-md text-muted-foreground">
+            Create an organization to start
+            managing projects, tasks and teams
+            in your own workspace.
+          </p>
+
+          <Link
+            href="/organizations"
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Go to organizations
+
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (organizationRole) {
+    return <WorkspaceDashboard />;
+  }
+
+  return null;
+}
+
+==================================================
+FILE: src/app/(auth)/layout.tsx
+==================================================
+import type { ReactNode } from "react";
+import { Layers3, ShieldCheck, Workflow, Users } from "lucide-react";
+import { GuestGuard } from "@/features/auth/guest-guard";
+
+export default function AuthLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <main className="grid min-h-screen lg:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-slate-950 p-12 text-white lg:flex">
+        <div className="flex items-center gap-3">
+          <Layers3 className="h-8 w-8 text-blue-400" />
+          <span className="text-2xl font-bold">
+            WorkSphere
+          </span>
+        </div>
+
+        <div className="space-y-8">
+          <h1 className="text-5xl font-bold leading-tight">
+            Manage projects.
+            <br />
+            Empower teams.
+            <br />
+            <span className="text-blue-400">
+              Automate workflows.
+            </span>
+          </h1>
+
+          <p className="max-w-lg text-lg text-slate-400">
+            A unified workspace for organizations to
+            collaborate, manage projects and streamline
+            business operations.
+          </p>
+
+          <div className="space-y-5">
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="text-blue-400" />
+              Secure multi-tenant architecture
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Users className="text-blue-400" />
+              Role-based team collaboration
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Workflow className="text-blue-400" />
+              Project and workflow management
+            </div>
+          </div>
+        </div>
+
+        <p className="text-sm text-slate-500">
+          Â© 2026 WorkSphere.
+        </p>
+      </section>
+
+      <section className="flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-md">
+          <div className="mb-8 flex items-center gap-2 lg:hidden">
+            <Layers3 className="h-7 w-7 text-blue-600" />
+            <span className="text-xl font-bold">
+              WorkSphere
+            </span>
+          </div>
+
+          <GuestGuard>{children}</GuestGuard>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+==================================================
+FILE: src/features/dashboard/workspace-dashboard.tsx
+==================================================
+"use client";
+
+import Link from "next/link";
+
+import {
+  FolderKanban,
+  Users,
+  ListTodo,
+  CheckCircle2,
+  Clock,
+  CircleAlert,
+  TrendingUp,
+  Loader2,
+  ArrowRight,
+  ShieldCheck,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+import { StatCard } from "./stat-card";
+
+import { useRole } from "@/hooks/use-role";
+import { useDashboardStats } from "@/hooks/use-dashboard-stats";
+
+import { RoleBadge } from "@/components/shared/role-badge";
+
+import { TaskPriorityBadge } from "@/features/tasks/task-priority-badge";
+
+import { TaskStatusBadge } from "@/features/tasks/task-status-badge";
+
+import { ProjectStatusBadge } from "@/features/projects/project-status-badge";
+
+import { roleConfig } from "@/lib/role-config";
+
+export function WorkspaceDashboard() {
+  const {
+    user,
+    organizationRole,
+    activeOrganization,
+  } = useRole();
+
+  const {
+    stats,
+    projects,
+    visibleTasks,
+    isLoading,
+    isError,
+    refetch,
+  } = useDashboardStats();
+
+  if (!organizationRole) {
+    return null;
+  }
+
+  const config = roleConfig[organizationRole];
+
+  const isMember = organizationRole === "MEMBER";
+  const isOwner = organizationRole === "OWNER";
+  const isAuditor = organizationRole === "AUDITOR";
+
+  const upcomingTasks = visibleTasks
+    .filter(
+      (task) => task.status !== "COMPLETED"
+    )
+    .sort((a, b) => {
+      const aDate = a.dueDate
+        ? Date.parse(a.dueDate)
+        : Number.POSITIVE_INFINITY;
+
+      const bDate = b.dueDate
+        ? Date.parse(b.dueDate)
+        : Number.POSITIVE_INFINITY;
+
+      if (aDate === bDate) {
+        return 0;
+      }
+
+      return aDate < bDate ? -1 : 1;
+    })
+    .slice(0, 5);
+
+  const cards = isMember
+    ? [
+        {
+          title: "Assigned tasks",
+          value: stats.totalTasks,
+          icon: ListTodo,
+        },
+        {
+          title: "To do",
+          value: stats.todoTasks,
+          icon: Clock,
+        },
+        {
+          title: "In progress",
+          value: stats.inProgressTasks,
+          icon: TrendingUp,
+        },
+        {
+          title: "Completed",
+          value: stats.completedTasks,
+          icon: CheckCircle2,
+        },
+      ]
+    : isOwner || isAuditor
+      ? [
+          {
+            title: "Total projects",
+            value: stats.totalProjects,
+            icon: FolderKanban,
+          },
+          {
+            title: "Organization members",
+            value: stats.totalMembers,
+            icon: Users,
+          },
+          {
+            title: "Total tasks",
+            value: stats.totalTasks,
+            icon: ListTodo,
+          },
+          {
+            title: "Task completion",
+            value: `${stats.completionPercentage}%`,
+            icon: CheckCircle2,
+          },
+        ]
+      : [
+          {
+            title: "Active projects",
+            value: stats.activeProjects,
+            icon: FolderKanban,
+          },
+          {
+            title: "Pending tasks",
+            value: stats.todoTasks,
+            icon: Clock,
+          },
+          {
+            title: "In progress",
+            value: stats.inProgressTasks,
+            icon: TrendingUp,
+          },
+          {
+            title: "Completed tasks",
+            value: stats.completedTasks,
+            icon: CheckCircle2,
+          },
+        ];
+
+  return (
+    <div className="space-y-6">
+      {/* Dashboard Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {activeOrganization?.name}
+          </p>
+
+          <h1 className="text-3xl font-bold tracking-tight">
+            {config.dashboardTitle}
+          </h1>
+
+          <p className="text-muted-foreground">
+            Welcome, {user?.name}.{" "}
+            {config.description}
+          </p>
+        </div>
+
+        <RoleBadge role={organizationRole} />
+      </div>
+
+      {/* Auditor Notice */}
+      {isAuditor && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
+
+          <div>
+            <p className="font-medium">
+              Read-only workspace
+            </p>
+
+            <p className="mt-1 text-sm">
+              You can monitor projects, tasks and
+              organization members, but you cannot
+              modify workspace records.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Loading State */}
+      {isLoading && (
+        <div
+          role="status"
+          className="flex justify-center py-16"
+        >
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+
+          <span className="sr-only">
+            Loading dashboard statistics
+          </span>
+        </div>
+      )}
+
+      {/* Error State */}
+      {isError && (
+        <div
+          role="alert"
+          className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4"
+        >
+          <p className="text-sm text-red-700">
+            Some dashboard information could not
+            be loaded. Please try again.
+          </p>
+
+          <Button
+            variant="outline"
+            onClick={() => void refetch()}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {!isLoading && !isError && (
+        <>
+          {/* Statistics */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {cards.map((card) => (
+              <StatCard
+                key={card.title}
+                title={card.title}
+                value={card.value}
+                icon={card.icon}
+              />
+            ))}
+          </div>
+
+          {/* Progress */}
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {isMember
+                  ? "My task progress"
+                  : "Workspace task progress"}
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              <div className="flex justify-between text-sm">
+                <span>
+                  {stats.completedTasks} of{" "}
+                  {stats.totalTasks} tasks completed
+                </span>
+
+                <span className="font-semibold">
+                  {stats.completionPercentage}%
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label="Task completion"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={
+                  stats.completionPercentage
+                }
+                className="h-3 overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className="h-full rounded-full bg-blue-600 transition-all"
+                  style={{
+                    width: `${stats.completionPercentage}%`,
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {[
+                  {
+                    label: "To do",
+                    value: stats.todoTasks,
+                  },
+                  {
+                    label: "In progress",
+                    value: stats.inProgressTasks,
+                  },
+                  {
+                    label: "In review",
+                    value: stats.inReviewTasks,
+                  },
+                  {
+                    label: "Completed",
+                    value: stats.completedTasks,
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg bg-muted/50 p-3"
+                  >
+                    <p className="text-xs text-muted-foreground">
+                      {item.label}
+                    </p>
+
+                    <p className="mt-1 text-xl font-semibold">
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Urgent Tasks */}
+          {stats.urgentTasks > 0 && (
+            <div className="flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-orange-800">
+              <CircleAlert className="h-5 w-5 shrink-0" />
+
+              <p className="text-sm font-medium">
+                {stats.urgentTasks} unfinished urgent
+                task(s) require attention.
+              </p>
+            </div>
+          )}
+
+          <div className="grid gap-6 xl:grid-cols-2">
+            {/* Upcoming Tasks */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
+                <CardTitle>
+                  {isMember
+                    ? "My upcoming tasks"
+                    : "Upcoming tasks"}
+                </CardTitle>
+
+                <Link
+                  href="/tasks"
+                  className="flex items-center gap-1 text-sm font-medium text-blue-600"
+                >
+                  View tasks
+
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </CardHeader>
+
+              <CardContent className="space-y-3">
+                {upcomingTasks.length === 0 && (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No unfinished tasks.
+                  </p>
+                )}
+
+                {upcomingTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="space-y-3 rounded-lg border p-3"
+                  >
+                    <p className="break-words text-sm font-medium">
+                      {task.title}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2">
+                      <TaskPriorityBadge
+                        priority={task.priority}
+                      />
+
+                      <TaskStatusBadge
+                        status={task.status}
+                      />
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      Due:{" "}
+                      {task.dueDate
+                        ? task.dueDate.slice(0, 10)
+                        : "Not specified"}
+                    </p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Recent Projects */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
+                <CardTitle>
+                  Recent projects
+                </CardTitle>
+
+                <Link
+                  href="/projects"
+                  className="flex items-center gap-1 text-sm font-medium text-blue-600"
+                >
+                  View projects
+
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </CardHeader>
+
+              <CardContent className="space-y-3">
+                {projects.length === 0 && (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No projects available.
+                  </p>
+                )}
+
+                {projects.slice(0, 5).map((project) => (
+                  <div
+                    key={project.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+                  >
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">
+                        {project.name}
+                      </p>
+
+                      <p className="text-xs text-muted-foreground">
+                        {project._count?.tasks ?? 0} tasks
+                      </p>
+                    </div>
+
+                    <ProjectStatusBadge
+                      status={project.status}
+                    />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
+
+      {/* Role Capabilities */}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            Your workspace permissions
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {config.capabilities.map(
+              (capability) => (
+                <div
+                  key={capability}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+
+                  {capability}
+                </div>
+              )
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+==================================================
+FILE: src/components/ui/sheet.tsx
+==================================================
+"use client"
+
+import * as React from "react"
+import { cn } from "cn"
+import { Dialog as SheetPrimitive } from "radix-ui"
+
+import { Button } from "@/components/ui/button"
+import { XIcon } from "lucide-react"
+
+function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+}
+
+function SheetTrigger({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
+  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
+}
+
+function SheetClose({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Close>) {
+  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
+}
+
+function SheetPortal({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Portal>) {
+  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
+}
+
+function SheetOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+  return (
+    <SheetPrimitive.Overlay
+      data-slot="sheet-overlay"
+      className={cn(
+        "fixed inset-0 z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+  side?: "top" | "right" | "bottom" | "left"
+  showCloseButton?: boolean
+}) {
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        data-slot="sheet-content"
+        data-side={side}
+        className={cn(
+          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-[side=bottom]:data-open:slide-in-from-bottom-10 data-[side=left]:data-open:slide-in-from-left-10 data-[side=right]:data-open:slide-in-from-right-10 data-[side=top]:data-open:slide-in-from-top-10 data-closed:animate-out data-closed:fade-out-0 data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=left]:data-closed:slide-out-to-left-10 data-[side=right]:data-closed:slide-out-to-right-10 data-[side=top]:data-closed:slide-out-to-top-10",
+          className
+        )}
+        {...props}
+      >
+        {children}
+        {showCloseButton && (
+          <SheetPrimitive.Close data-slot="sheet-close" asChild>
+            <Button
+              variant="ghost"
+              className="absolute top-4 right-4"
+              size="icon-sm"
+            >
+              <XIcon
+              />
+              <span className="sr-only">Close</span>
+            </Button>
+          </SheetPrimitive.Close>
+        )}
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  )
+}
+
+function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-header"
+      className={cn("flex flex-col gap-1.5 p-4", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-footer"
+      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Title>) {
+  return (
+    <SheetPrimitive.Title
+      data-slot="sheet-title"
+      className={cn("font-heading font-medium text-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Description>) {
+  return (
+    <SheetPrimitive.Description
+      data-slot="sheet-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Sheet,
+  SheetTrigger,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetFooter,
+  SheetTitle,
+  SheetDescription,
+}
+
+
+==================================================
+FILE: src/lib/role-config.ts
+==================================================
+import type { Role, PlatformRole } from "@/types";
+
+export type DashboardRole = Role | "PLATFORM_ADMIN";
+
+interface RoleConfig {
+  label: string;
+  description: string;
+  dashboardTitle: string;
+  badgeClassName: string;
+  capabilities: string[];
+}
+
+export const roleConfig: Record<
+  DashboardRole,
+  RoleConfig
+> = {
+  PLATFORM_ADMIN: {
+    label: "Platform Administrator",
+    description:
+      "Monitor and manage the WorkSphere platform.",
+    dashboardTitle: "Platform Administration",
+    badgeClassName:
+      "bg-purple-100 text-purple-700 border-purple-200",
+    capabilities: [
+      "View platform-wide statistics",
+      "Monitor organizations",
+      "Monitor registered users",
+    ],
+  },
+
+  OWNER: {
+    label: "Organization Owner",
+    description:
+      "Manage your organization, projects and team.",
+    dashboardTitle: "Organization Overview",
+    badgeClassName:
+      "bg-blue-100 text-blue-700 border-blue-200",
+    capabilities: [
+      "Manage organization settings",
+      "View organization members",
+      "Create and manage projects",
+      "Assign and manage tasks",
+      "Monitor project progress",
+    ],
+  },
+
+  MANAGER: {
+    label: "Project Manager",
+    description:
+      "Manage projects, assignments and team progress.",
+    dashboardTitle: "Project Management Overview",
+    badgeClassName:
+      "bg-cyan-100 text-cyan-700 border-cyan-200",
+    capabilities: [
+      "Create and update projects",
+      "Create and assign tasks",
+      "Manage task progress",
+      "Monitor project completion",
+    ],
+  },
+
+  MEMBER: {
+    label: "Team Member",
+    description:
+      "Track your assigned tasks and responsibilities.",
+    dashboardTitle: "My Work Overview",
+    badgeClassName:
+      "bg-green-100 text-green-700 border-green-200",
+    capabilities: [
+      "View organization projects",
+      "View assigned tasks",
+      "Update assigned task status",
+      "Track personal progress",
+    ],
+  },
+
+  AUDITOR: {
+    label: "Auditor",
+    description:
+      "Monitor organization activity with read-only access.",
+    dashboardTitle: "Audit Overview",
+    badgeClassName:
+      "bg-amber-100 text-amber-700 border-amber-200",
+    capabilities: [
+      "View organization projects",
+      "View organization tasks",
+      "View organization members",
+      "Monitor project progress",
+    ],
+  },
+};
+
+export function resolveDashboardRole(
+  platformRole?: PlatformRole | null,
+  organizationRole?: Role | null
+): DashboardRole | null {
+  if (platformRole === "PLATFORM_ADMIN") {
+    return "PLATFORM_ADMIN";
+  }
+
+  return organizationRole ?? null;
+}
+
+==================================================
+FILE: src/tests/e2e/helpers.ts
+==================================================
+
+import { expect } from "@playwright/test";
+
+import type {
+  Page,
+  APIRequestContext,
+} from "@playwright/test";
+
+import { randomUUID } from "node:crypto";
+
+import type {
+  Task,
+  Membership,
+} from "@/types";
+
+import type {
+  CreateTaskInput,
+} from "@/services/task.service";
+
+export const API_URL =
+  process.env.E2E_API_URL ||
+  "http://localhost:5000/api/v1";
+
+export function uniqueId() {
+  return randomUUID();
+}
+
+export function createTestUser() {
+  const id = uniqueId();
+
+  return {
+    name: "WorkSphere E2E User",
+    email: `e2e-${id}@example.com`,
+    password: `WsTestAa1!${id}`,
+  };
+}
+
+export async function registerTestUser(
+  request: APIRequestContext
+) {
+  const user = createTestUser();
+
+  const response = await request.post(
+    `${API_URL}/auth/register`,
+    {
+      data: user,
+    }
+  );
+
+  expect(response.status()).toBe(201);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+  expect(body.data.accessToken).toBeTruthy();
+
+  return {
+    ...user,
+    id: body.data.user.id as string,
+    accessToken: body.data.accessToken as string,
+  };
+}
+
+export async function loginAs(
+  page: Page,
+  email: string,
+  password: string
+) {
+  await page.goto("/login");
+
+  await page
+    .getByLabel("Email address")
+    .fill(email);
+
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill(password);
+
+  await page
+    .getByRole("button", {
+      name: "Sign in",
+      exact: true,
+    })
+    .click();
+
+  await expect(page).toHaveURL(/\/dashboard$/);
+}
+
+export async function createOrganization(
+  request: APIRequestContext,
+  accessToken: string
+) {
+  const id = uniqueId();
+
+  const input = {
+    name: `E2E Organization ${id.slice(0, 8)}`,
+    slug: `e2e-org-${id}`,
+  };
+
+  const response = await request.post(
+    `${API_URL}/organizations`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      data: input,
+    }
+  );
+
+  expect(response.status()).toBe(201);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+
+  return body.data as {
+    id: string;
+    name: string;
+    slug: string;
+  };
+}
+
+export async function createProject(
+  request: APIRequestContext,
+  accessToken: string,
+  organizationId: string
+) {
+  const input = {
+    name: `E2E Project ${uniqueId().slice(0, 8)}`,
+    description: "Created for automated browser testing",
+    status: "ACTIVE",
+  };
+
+  const response = await request.post(
+    `${API_URL}/organizations/${organizationId}/projects`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      data: input,
+    }
+  );
+
+  expect(response.status()).toBe(201);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+
+  return body.data as {
+    id: string;
+    organizationId: string;
+    name: string;
+    description: string;
+    status: string;
+  };
+}
+
+// Build the task API endpoint.
+
+export function taskURL(
+  organizationId: string,
+  projectId: string,
+  taskId?: string
+) {
+  const base =
+    `${API_URL}/organizations/${organizationId}` +
+    `/projects/${projectId}/tasks`;
+
+  return taskId ? `${base}/${taskId}` : base;
+}
+
+// Create a task using the real backend API.
+
+export async function createTask(
+  request: APIRequestContext,
+  accessToken: string,
+  organizationId: string,
+  projectId: string,
+  overrides: Partial<CreateTaskInput> = {}
+): Promise<Task> {
+  const input: CreateTaskInput = {
+    title: `E2E Task ${uniqueId().slice(0, 8)}`,
+    description: "Created for automated task testing",
+    status: "TODO",
+    priority: "MEDIUM",
+    ...overrides,
+  };
+
+  const response = await request.post(
+    taskURL(organizationId, projectId),
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      data: input,
+    }
+  );
+
+  expect(response.status()).toBe(201);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+
+  return body.data as Task;
+}
+
+// Retrieve a single task.
+
+export async function getTask(
+  request: APIRequestContext,
+  accessToken: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string
+): Promise<Task> {
+  const response = await request.get(
+    taskURL(organizationId, projectId, taskId),
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  expect(response.status()).toBe(200);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+
+  return body.data as Task;
+}
+
+// Retrieve all tasks in a project.
+
+export async function getTasks(
+  request: APIRequestContext,
+  accessToken: string,
+  organizationId: string,
+  projectId: string
+): Promise<Task[]> {
+  const response = await request.get(
+    taskURL(organizationId, projectId),
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  expect(response.status()).toBe(200);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+
+  return body.data as Task[];
+}
+
+// Retrieve the user's organization membership.
+
+export async function getMembership(
+  request: APIRequestContext,
+  accessToken: string,
+  organizationId: string,
+  userId: string
+): Promise<Membership> {
+  const response = await request.get(
+    `${API_URL}/organizations/${organizationId}/members`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  expect(response.status()).toBe(200);
+
+  const body = await response.json();
+
+  expect(body.success).toBe(true);
+
+  const members = body.data as Membership[];
+
+  const membership = members.find(
+    (member) => member.userId === userId
+  );
+
+  if (!membership) {
+    throw new Error(
+      "Expected organization membership was not found."
+    );
+  }
+
+  return membership;
+}
+
+// Create an isolated workspace for task testing.
+
+export async function setupTaskWorkspace(
+  request: APIRequestContext
+) {
+  const user = await registerTestUser(request);
+
+  const organization = await createOrganization(
+    request,
+    user.accessToken
+  );
+
+  const project = await createProject(
+    request,
+    user.accessToken,
+    organization.id
+  );
+
+  const membership = await getMembership(
+    request,
+    user.accessToken,
+    organization.id,
+    user.id
+  );
+
+  return {
+    user,
+    organization,
+    project,
+    membership,
+  };
+}
+
+// Navigate to the task management page.
+
+export async function openTasksPage(
+  page: Page,
+  email: string,
+  password: string
+) {
+  await loginAs(page, email, password);
+
+  await page.goto("/tasks");
+
+  await expect(
+    page.getByRole("heading", {
+      name: "Task Management",
+      exact: true,
+    })
+  ).toBeVisible();
+
+  await expect(
+    page.getByRole("region", {
+      name: "To do tasks",
+      exact: true,
+    })
+  ).toBeVisible();
+}
+
+// Locate a specific task card using its heading.
+
+export function getTaskCard(
+  page: Page,
+  title: string
+) {
+  return page
+    .locator('[data-slot="card"]')
+    .filter({
+      has: page.getByRole("heading", {
+        name: title,
+        exact: true,
+      }),
+    });
+}
+
+
+==================================================
+FILE: src/tests/e2e/security-helpers.ts
+==================================================
+import { expect } from "@playwright/test";
+
+import type {
+  APIRequestContext,
+} from "@playwright/test";
+
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
+import type { Membership } from "@/types";
+
+import {
+  registerTestUser,
+  setupTaskWorkspace,
+  taskURL,
+} from "./helpers";
+
+type TestRole =
+  | "MANAGER"
+  | "MEMBER"
+  | "AUDITOR";
+
+export async function createRoleUser(
+  request: APIRequestContext,
+  organizationId: string,
+  role: TestRole
+) {
+  const user = await registerTestUser(request);
+
+  const backendDirectory = path.resolve(
+    process.cwd(),
+    "../backend"
+  );
+
+  const tsxPath = path.join(
+    backendDirectory,
+    "node_modules",
+    "tsx",
+    "dist",
+    "cli.mjs"
+  );
+
+  const output = execFileSync(
+    process.execPath,
+    [
+      tsxPath,
+      "scripts/e2e-membership.ts",
+      user.id,
+      organizationId,
+      role,
+    ],
+    {
+      cwd: backendDirectory,
+      encoding: "utf8",
+      timeout: 30000,
+    }
+  );
+
+  const membership = JSON.parse(
+    output.trim()
+  ) as Membership;
+
+  expect(membership.userId).toBe(user.id);
+
+  expect(membership.organizationId).toBe(
+    organizationId
+  );
+
+  expect(membership.role).toBe(role);
+
+  return {
+    ...user,
+    membership,
+  };
+}
+
+export async function setupSecurityWorkspace(
+  request: APIRequestContext
+) {
+  const workspace =
+    await setupTaskWorkspace(request);
+
+  const manager = await createRoleUser(
+    request,
+    workspace.organization.id,
+    "MANAGER"
+  );
+
+  const member = await createRoleUser(
+    request,
+    workspace.organization.id,
+    "MEMBER"
+  );
+
+  const auditor = await createRoleUser(
+    request,
+    workspace.organization.id,
+    "AUDITOR"
+  );
+
+  return {
+    ...workspace,
+    manager,
+    member,
+    auditor,
+  };
+}
+
+export async function patchTask(
+  request: APIRequestContext,
+  accessToken: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+  data: Record<string, unknown>
+) {
+  return request.patch(
+    taskURL(
+      organizationId,
+      projectId,
+      taskId
+    ),
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      data,
+    }
+  );
+}
+
+==================================================
+FILE: playwright.config.ts
+==================================================
+import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./src/tests/e2e",
+
+  testMatch: "**/*.spec.ts",
+
+  fullyParallel: false,
+
+  workers: 1,
+
+  retries: 0,
+
+  timeout: 60_000,
+
+  expect: {
+    timeout: 15_000,
+  },
+
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+  ],
+
+  use: {
+    baseURL: "http://localhost:3000",
+
+    trace: "retain-on-failure",
+
+    screenshot: "only-on-failure",
+
+    video: "retain-on-failure",
+
+    actionTimeout: 15_000,
+
+    navigationTimeout: 30_000,
+  },
+
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+      },
+    },
+  ],
+
+  outputDir: "test-results",
+});
+
